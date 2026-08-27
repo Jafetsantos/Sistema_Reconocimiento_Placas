@@ -1,7 +1,8 @@
 # Node modules y build
+node_modules/
 frontend/node_modules/
 frontend/build/
-
+build/
 # Entornos virtuales de Python
 backend/venv/
 venv/
@@ -15,9 +16,11 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+backend/axel3.py
 
 # Archivos de bases de datos temporales
 *.sqlite3
+resultados/
 
 # Archivos del sistema
 .DS_Store
@@ -28,6 +31,8 @@ Thumbs.db
 
 # Archivos de modelos grandes o datos temporales
 *.pt
+!modelo/LP-detection.pt
+*.pth
 *.h5
 *.ckpt
 

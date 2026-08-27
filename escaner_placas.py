@@ -189,8 +189,8 @@ def registrar_acceso_denegado(numero_placa, es_entrada=True):
 # Crear carpetas necesarias
 os.makedirs("resultados", exist_ok=True)
 
-# Crear lector EasyOCR
-reader = easyocr.Reader(['en', 'es'])
+# Crear lector EasyOCR usando la carpeta local
+reader = easyocr.Reader(['en', 'es'], model_storage_directory='easyocr_models')
 
 # Cargar modelo YOLO personalizado
 model = YOLO('modelo/LP-detection.pt')
@@ -477,18 +477,18 @@ class FormularioRegistro(tk.Toplevel):
         # Guardar en la base de datos
         conn = conectar_bd()
         if conn:
-        try:
-            cursor = conn.cursor()
-            
-            # Insertar persona
+            try:
+                cursor = conn.cursor()
+                
+                # Insertar persona
                 cursor.execute("""
                     INSERT INTO personas (nombre_completo, cargo, tipo_vehiculo) 
                     VALUES (%s, %s, %s) RETURNING id
                 """, (nombre, cargo, tipo_vehiculo))
                 
-            persona_id = cursor.fetchone()[0]
-            
-            # Insertar placa
+                persona_id = cursor.fetchone()[0]
+                
+                # Insertar placa
                 cursor.execute("""
                     INSERT INTO placas (numero_placa, persona_id, tipo_vehiculo, marca, modelo, color, estado) 
                     VALUES (%s, %s, %s, %s, %s, %s, 'Activo')
@@ -503,15 +503,15 @@ class FormularioRegistro(tk.Toplevel):
                     VALUES (%s, 'Entrada', CURRENT_TIMESTAMP)
                 """, (placa_id,))
             
-            conn.commit()
+                conn.commit()
                 messagebox.showinfo("Éxito", "Usuario y vehículo registrados correctamente")
-            self.destroy()
+                self.destroy()
             
-        except Exception as e:
-            conn.rollback()
+            except Exception as e:
+                conn.rollback()
                 messagebox.showerror("Error", f"Error al guardar: {str(e)}")
             finally:
-            conn.close()
+                conn.close()
 
 def procesar_deteccion_placa(numero_placa):
     """
@@ -618,15 +618,21 @@ def detectar_placas():
                     
                     # OCR
                     resultado_ocr = reader.readtext(placa_img_temp)
+                    
+                    if not resultado_ocr:
+                        print(">> EasyOCR no pudo extraer texto del recuadro.")
+                        
                     for (_, texto_detectado, prob) in resultado_ocr:
+                        print(f">> OCR detectó: '{texto_detectado}' (confianza: {prob:.2f})")
                         if prob > 0.4:
                             texto = texto_detectado.strip().upper().replace(" ", "")
                             # Ignorar si el texto es HONDURAS o CENTROAMÉRICA
                             if "HONDURAS" not in texto and "CENTROAM" not in texto:
                                 # Limpiar y validar el texto detectado
                                 texto_limpio = limpiar_texto_placa(texto)
+                                print(f">> Texto tras limpiar: '{texto_limpio}'")
                                 if validar_formato_placa(texto_limpio):
-                                    print("Texto detectado:", texto_limpio)
+                                    print(">> ¡Formato VÁLIDO! Procesando:", texto_limpio)
                                     
                                     # Guardar la información de la placa detectada
                                     placa_detectada = True
@@ -646,10 +652,13 @@ def detectar_placas():
                                     
                                     # Guardar imagen de la placa
                                     if placa_img is not None:
+                                        os.makedirs("resultados", exist_ok=True)
                                         nombre_archivo = f"resultados/placa_{int(time.time())}.jpg"
                                         cv2.imwrite(nombre_archivo, placa_img)
                                     
                                     break
+                                else:
+                                    print(f">> IGNORADO: '{texto_limpio}' no cumple formato estricto (AAA1234)")
         
         time.sleep(0.03)  # Pequeña pausa para reducir uso de CPU
 
